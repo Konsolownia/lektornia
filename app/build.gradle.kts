@@ -11,8 +11,8 @@ android {
         applicationId = "pl.lektornia.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.0.2"
+        versionCode = 4
+        versionName = "1.0.3"
     }
     buildTypes {
         debug { ndk { abiFilters += listOf("arm64-v8a", "x86_64") } }

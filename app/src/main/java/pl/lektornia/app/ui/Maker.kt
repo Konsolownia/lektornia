@@ -37,7 +37,7 @@ fun MakerCard(version: String) {
             Image(Brands.Konsolownia, null, Modifier.size(68.dp))
             Spacer(Modifier.width(16.dp))
             Column(Modifier.weight(1f)) {
-                Text("Stworzone przez Konsolownię", style = Type.Title)
+                Text("Stworzona przez konsolownia.pl", style = Type.Title)
                 Text("Lektornia $version", color = Palette.Muted, style = Type.Small)
             }
         }
