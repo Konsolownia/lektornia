@@ -29,8 +29,10 @@ data class PairedConsole(
     val registKey: ByteArray, val sessionKey: ByteArray, val lastAddress: String?,
     /** The PSN account these keys log in. With any other one the wrong user would appear on the console. */
     val account: String? = null,
+    /** No session has been opened since the pairing. */
+    val fresh: Boolean = false,
 ) {
-    override fun equals(other: Any?) = other is PairedConsole && other.mac == mac && other.name == name &&
+    override fun equals(other: Any?) = other is PairedConsole && other.mac == mac && other.name == name && other.fresh == fresh &&
         other.lastAddress == lastAddress && other.account == account && other.registKey.contentEquals(registKey)
     override fun hashCode() = mac.hashCode()
 }
@@ -113,7 +115,7 @@ class Consoles(private val scope: CoroutineScope, private val secrets: SecretSto
     fun savePairing(host: RegistHost, address: String?): PairedConsole {
         val p = PairedConsole(
             host.serverMac.joinToString("") { "%02x".format(it) }, host.serverNickname.ifBlank { "PlayStation" },
-            host.target.isPS5, host.rpRegistKey, host.rpKey, address, account.key,
+            host.target.isPS5, host.rpRegistKey, host.rpKey, address, account.key, fresh = true,
         )
         save(paired.value.filter { it.mac != p.mac } + p)
         return p
@@ -122,6 +124,13 @@ class Consoles(private val scope: CoroutineScope, private val secrets: SecretSto
     fun rememberAddress(mac: String, address: String) {
         if (paired.value.none { it.mac == mac && it.lastAddress != address }) return
         save(paired.value.map { if (it.mac == mac) it.copy(lastAddress = address) else it })
+    }
+
+    /** True only for the first session after a pairing. */
+    fun firstSession(): Boolean {
+        if (paired.value.none { it.fresh }) return false
+        save(paired.value.map { it.copy(fresh = false) })
+        return true
     }
 
     fun forget(mac: String) = save(paired.value.filter { it.mac != mac })

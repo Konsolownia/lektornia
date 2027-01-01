@@ -1,7 +1,10 @@
 package pl.lektornia.app.console
 
+import com.google.gson.Gson
 import com.metallic.chiaki.lib.DiscoveryHost
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 import pl.lektornia.app.psn.PsnConsole
@@ -30,4 +33,12 @@ class ConsolesTest {
         val host = DiscoveryHost(DiscoveryHost.State.READY, 997u, "192.168.0.5", null, "00030010", "PS5", "PS5", "BB", null, null)
         assertNull(Consoles.merge(Consoles.usable(listOf(main), "2"), listOf(host), emptyList()).single().paired)
     }
+
+    /** Phones updated from 1.0.1 already went through the switch of users, so they must not be told about it again. */
+    @Test fun aPairingSavedByAnOlderVersionIsNotFresh() {
+        val saved = Gson().toJsonTree(paired("aa", "2")).asJsonObject.apply { remove("fresh") }
+        assertFalse(Gson().fromJson(saved, PairedConsole::class.java).fresh)
+    }
+
+    @Test fun aFreshPairingDiffersFromAUsedOne() = assertNotEquals(second, second.copy(fresh = true))
 }

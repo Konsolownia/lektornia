@@ -128,7 +128,7 @@ fun VoiceCard(app: App, voice: Voice, state: DubState, choosing: Boolean, onChoo
         Column(Modifier.weight(1f)) {
             Text(
                 when (voice) { is Voice.Ready -> voice.pack.name; is Voice.NotDownloaded -> voice.pack.name; else -> voice.game ?: "Lektor" },
-                style = Type.Heading, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = Type.Heading, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
             val p = (voice as? Voice.NotDownloaded)?.let { progress[it.pack.id] }
             if (p != null) { Spacer(Modifier.height(6.dp)); PackProgressView(p) }

@@ -77,13 +77,15 @@ fun SettingsScreen(app: App) {
             }
         }
         Section("O\u00A0aplikacji") {
+            MakerCard(BuildConfig.VERSION_NAME)
+            Spacer(Modifier.height(12.dp))
             Group {
                 LinkRow("Paczki lektorskie: GameReader", "gamereader.pl") { uri.openUri("https://gamereader.pl/") }
                 LinkRow("Połączenie z\u00A0konsolą: chiaki-ng", "Wolne oprogramowanie, licencja AGPL-3.0") { uri.openUri("https://github.com/streetpea/chiaki-ng") }
             }
             Spacer(Modifier.height(12.dp))
             Text(
-                "Lektornia ${BuildConfig.VERSION_NAME}. Aplikacja nieoficjalna, niezwiązana z\u00A0Sony Interactive Entertainment ani zespołem GameReadera. " +
+                "Aplikacja nieoficjalna, niezwiązana z\u00A0Sony Interactive Entertainment ani zespołem GameReadera. " +
                     "PlayStation jest znakiem towarowym Sony.",
                 color = Palette.Muted, style = Type.Small,
             )

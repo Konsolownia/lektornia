@@ -141,10 +141,10 @@ class StreamActivity : ComponentActivity() {
         val live = state == LinkState.Live
         var editing by remember { mutableStateOf(false) }
         var dark by remember { mutableStateOf(false) }
-        var toldToSwitch by rememberSaveable { mutableStateOf(false) }
+        var switchBack by rememberSaveable { mutableStateOf(false) }
         var area by remember { mutableStateOf(pl.lektornia.app.core.Box(0f, 0f, 1f, 1f)) }
         LaunchedEffect(live, pack) { if (!live || pack == null) editing = false }
-        LaunchedEffect(live) { if (!live) dark = false }
+        LaunchedEffect(live) { if (!live) dark = false else if (app.consoles.firstSession()) switchBack = true }
         BackHandler(editing) { editing = false }
 
         Box(Modifier.fillMaxSize().background(Palette.Ground)) {
@@ -174,7 +174,7 @@ class StreamActivity : ComponentActivity() {
                             onReset = { app.settings.setRegion(pack.id, null); editing = false },
                             onClose = { editing = false },
                         ) else {
-                            if (!toldToSwitch) { SwitchBack { toldToSwitch = true }; Spacer(Modifier.height(20.dp)) }
+                            if (switchBack) { SwitchBack { switchBack = false }; Spacer(Modifier.height(20.dp)) }
                             Reading(voice, dub, line, { dark = true }) { if (pack != null) { area = startArea(app, dubber, pack.id); editing = true } }
                         }
                     }
@@ -184,7 +184,7 @@ class StreamActivity : ComponentActivity() {
         }
     }
 
-    /** The console now shows the phone's account; the player has to take it back. */
+    /** After a pairing the console shows the phone's account; the player has to take it back. Later sessions leave the player's own. */
     @Composable
     private fun SwitchBack(onDone: () -> Unit) {
         Column(Modifier.fillMaxWidth().clip(Corner.Panel).background(Palette.Accent).padding(20.dp)) {
