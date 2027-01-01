@@ -71,6 +71,10 @@ class PackStore(private val context: Context, private val scope: CoroutineScope,
             _failures.tryEmit(PackFailure(pack.name, PackProblem.NO_SPACE, needed))
             return
         }
+        start(pack)
+    }
+
+    private fun start(pack: CatalogPack) {
         val name = "${pack.id}-${System.currentTimeMillis()}.zip"
         val task = downloads.enqueue(
             DownloadManager.Request(pack.url.toUri())
@@ -124,32 +128,46 @@ class PackStore(private val context: Context, private val scope: CoroutineScope,
         while (state.downloads.any { it.task == d.task }) {
             var status = DownloadManager.STATUS_FAILED
             var done = 0L
+            var reason = 0
             downloads.query(DownloadManager.Query().setFilterById(d.task))?.use { c ->
                 if (c.moveToFirst()) {
                     status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
                     done = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                    reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON))
                 }
+            }
+            // Android would keep asking a server that does not answer for many minutes.
+            val unanswered = status == DownloadManager.STATUS_PAUSED && reason == DownloadManager.PAUSED_WAITING_TO_RETRY && done == 0L
+            if (unanswered && d.pack.origin != null) {
+                downloads.remove(d.task)
+                return failed(d)
             }
             when (status) {
                 DownloadManager.STATUS_SUCCESSFUL -> {
                     val file = File(context.getExternalFilesDir("packs"), d.file)
                     if (file.length() == d.pack.size) {
                         if (!install(id, Uri.fromFile(file).toString(), d.pack.size) { d.pack }) file.delete()
-                    } else {
-                        file.delete()
-                        _failures.tryEmit(PackFailure(d.pack.name, PackProblem.DOWNLOAD))
+                        return drop(d)
                     }
-                    return drop(d)
+                    file.delete()
+                    return failed(d)
                 }
                 DownloadManager.STATUS_FAILED -> {
                     downloads.remove(d.task)
-                    _failures.tryEmit(PackFailure(d.pack.name, PackProblem.DOWNLOAD))
-                    return drop(d)
+                    return failed(d)
                 }
-                else -> _progress.update { it + (id to PackProgress.Downloading(done, d.pack.size, status != DownloadManager.STATUS_RUNNING)) }
+                else -> _progress.update { it + (id to PackProgress.Downloading(done, d.pack.size, status == DownloadManager.STATUS_PAUSED && reason != DownloadManager.PAUSED_WAITING_TO_RETRY)) }
             }
             delay(600)
         }
+    }
+
+    /** Our server may be down while GameReader's still works, so that one gets a try before the user hears about it. */
+    private fun failed(d: Download) {
+        drop(d)
+        val origin = d.pack.origin
+        if (origin != null) start(d.pack.copy(url = origin, origin = null))
+        else _failures.tryEmit(PackFailure(d.pack.name, PackProblem.DOWNLOAD))
     }
 
     private fun drop(d: Download) {

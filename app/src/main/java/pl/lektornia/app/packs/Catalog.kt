@@ -15,10 +15,11 @@ import java.net.URL
 
 data class Requirement(val name: String, val text: String, val url: String?)
 
-/** One voice pack offered by gamereader.pl. */
+/** One voice pack. [origin] is where GameReader itself keeps the file, when [url] is our copy of it. */
 data class CatalogPack(
     val id: String, val name: String, val version: String, val author: String, val description: String,
     val url: String, val size: Long, val cover: String?, val requirements: List<Requirement>, val publishedAt: String,
+    val origin: String? = null,
 )
 
 /** The public list of packs, kept on the phone so that the library also opens offline. */
@@ -53,7 +54,14 @@ class Catalog(private val scope: CoroutineScope, private val file: File) {
     }
 
     private fun download(): List<CatalogPack> {
-        val c = URL(ADDRESS).openConnection() as HttpURLConnection
+        ADDRESSES.dropLast(1).forEach { address ->
+            try { return download(address) } catch (_: IOException) { /* Our server is down; the next one has the same packs. */ }
+        }
+        return download(ADDRESSES.last())
+    }
+
+    private fun download(address: String): List<CatalogPack> {
+        val c = URL(address).openConnection() as HttpURLConnection
         try {
             c.connectTimeout = 15_000
             c.readTimeout = 15_000
@@ -70,8 +78,8 @@ class Catalog(private val scope: CoroutineScope, private val file: File) {
     }
 
     companion object {
-        /** See docs/schemas in the GameReader repository. */
-        private const val ADDRESS = "https://voicepack.gamereader.pl/index.json"
+        /** Our copy (see server/), then the original. The format is in docs/schemas in the GameReader repository. */
+        private val ADDRESSES = listOf("https://lektornia.mixidthesilly.dev/index.json", "https://voicepack.gamereader.pl/index.json")
 
         fun parse(text: String): List<CatalogPack> {
             fun JsonObject.text(k: String) = get(k)?.takeIf { it.isJsonPrimitive }?.asString?.trim().orEmpty()
@@ -86,6 +94,7 @@ class Catalog(private val scope: CoroutineScope, private val file: File) {
                             Requirement(r.text("name"), r.text("description"), r.text("url").takeIf { it.startsWith("https://") })
                         }.orEmpty(),
                         p.text("published_at"),
+                        p.text("origin_url").takeIf { it.startsWith("https://") },
                     )
                 }.sortedBy { it.name.lowercase() }
         }

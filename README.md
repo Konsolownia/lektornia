@@ -5,6 +5,11 @@
   </picture>
 </p>
 
+<p align="center">
+  <a href="https://github.com/Konsolownia/lektornia/releases/latest">Pobierz</a> ·
+  <a href="https://gamereader.pl/">GameReader</a>
+</p>
+
 Lektornia czyta napisy z gier po polsku, na głos, gdy grasz na telewizorze. Telefon podłącza się do
 PlayStation, sam rozpoznaje grę i puszcza nagrania z paczek [GameReadera](https://gamereader.pl/).
 Ty grasz padem jak zwykle, a telefon leży obok i gada :p
