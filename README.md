@@ -1,12 +1,13 @@
 <p align="center">
-  <img src="img/lektornia_banner.png" alt="Lektornia" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="img/lektornia_banner_light.png">
+    <img src="img/lektornia_banner.png" alt="Lektornia" width="100%">
+  </picture>
 </p>
 
 Lektornia czyta napisy z gier po polsku, na głos, gdy grasz na telewizorze. Telefon podłącza się do
 PlayStation, sam rozpoznaje grę i puszcza nagrania z paczek [GameReadera](https://gamereader.pl/).
 Ty grasz padem jak zwykle, a telefon leży obok i gada :p
-
-> **Status:** wczesna wersja, testowana głównie w emulatorze z udawanym PS5.
 
 ## Jak zacząć
 
