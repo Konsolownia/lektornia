@@ -1,54 +1,53 @@
-# Lektornia
+<p align="center">
+  <img src="img/lektornia_banner.png" alt="Lektornia" width="100%">
+</p>
 
-An Android app that reads game subtitles aloud in Polish while you play on the TV. The phone joins the PlayStation
-through Remote Play as a second user who only watches, recognises the running game, reads its subtitles from the
-picture and plays the matching recordings from a [GameReader](https://gamereader.pl/) voice pack. Camera mode does the
-same by looking at the TV, with any console or computer. The interface is in Polish.
+Lektornia czyta napisy z gier po polsku, na głos, gdy grasz na telewizorze. Telefon podłącza się do
+PlayStation, sam rozpoznaje grę i puszcza nagrania z paczek [GameReadera](https://gamereader.pl/).
+Ty grasz padem jak zwykle, a telefon leży obok i gada :p
 
-## Why a second PSN account
+> **Status:** wczesna wersja, testowana głównie w emulatorze z udawanym PS5.
 
-Remote Play with the account you are playing on takes the controller away from the console. So:
+## Jak zacząć
 
-1. Add a second user with its own (free) PSN account on the console and enable Remote Play for it.
-2. Sign that account in on the phone and connect.
-3. Press PS on the controller and switch back to your own user. Play on the TV as usual.
+Potrzebujesz telefonu z Androidem 9 lub nowszym i **drugiego konta PSN** (darmowe wystarczy). Gdy
+podłączysz telefon kontem, na którym grasz, konsola rozłączy Ci pada.
 
-The console sometimes throws out such an idle user
-([chiaki-ng issue 449](https://github.com/chiaki-ng/chiaki-ng/issues/449)), so the app reconnects by itself, but never
-wakes a console that was put to sleep. The phone sends no button presses and plays no game sound.
+1. Dodaj drugie konto na konsoli i włącz dla niego Grę zdalną.
+2. Zaloguj je w Lektornii i wybierz **Podłącz telefon**.
+3. Weź pada, naciśnij PS i wróć na swoje konto.
+4. Włącz napisy w grze i graj.
 
-## Layout
+Konsola czasem wyrzuca takie drugie konto
+([tu ktoś to opisał](https://github.com/chiaki-ng/chiaki-ng/issues/449)), dlatego aplikacja łączy się
+ponownie sama.
 
-| Path | What it is |
-|---|---|
-| `app/src/main/java/pl/lektornia/app/core` | Pack format, text matching, matching game titles to packs |
-| `.../dub` | Reading text, choosing the voice, playing the clips |
-| `.../packs` | Catalogue, downloads, import from a file |
-| `.../console`, `.../psn`, `.../stream` | Finding and pairing consoles, PSN sign-in, the connection |
-| `.../camera`, `.../ui` | Camera mode and the screens |
-| `app/src/debug` | A pretend console for testing |
-| `native/` | Patch and Docker build of the chiaki-ng library |
+## Co jeszcze potrafi
 
-## Build
+- **Kamera**: skieruj telefon na telewizor, a przeczyta napisy z dowolnej konsoli albo PC.
+- **Wygaś ekran**: ekran robi się czarny, a lektor czyta dalej.
+- **Lektorzy**: paczki pobierasz w aplikacji albo dodajesz z pliku.
 
-    ./gradlew assembleRelease testDebugUnitTest
+## Budowanie
 
-The native libraries are already in `app/src/main/jniLibs`. To rebuild them, start Docker, build the image once
-(`docker build -t chiaki-android-build native`) and run `native/build.sh`;
-it copies `../chiaki-ng`, patches the copy and leaves the checkout alone.
+Potrzebujesz JDK 17 lub nowszego i Android SDK 37.
 
-## Try it without a console
+```sh
+./gradlew assembleRelease
+```
 
-With the debug build:
+Biblioteka do połączenia z konsolą jest już w repo. Żeby zbudować ją od nowa, połóż obok repo folder
+`chiaki-ng` i uruchom (potrzebny Docker):
 
-    adb shell "am start -n pl.lektornia.app/.MainActivity --es demo 'Resident Evil 2'"
+```sh
+docker build -t chiaki-android-build native
+native/build.sh
+```
 
-A pretend PS5 then answers the app's network search with that running game and shows lines from its pack. Add
-`--es demoState` with `standby`, `passcode`, `connecting`, or a `Failure` name such as `BUSY` to see those states;
-`native` uses the real connection code, which the pretend console refuses.
+## Licencja
 
-## Licences
+[GNU AGPLv3](LICENSE). Połączenie z konsolą pochodzi z [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng)
+(AGPL-3.0), a część czytnika z GameReadera 0.9.5 (GPL-3.0). Tekst rozpoznaje Google ML Kit, który nie
+jest open source. Paczki głosowe należą do ich autorów.
 
-The app is AGPL-3.0 (see `LICENSE`) because it contains chiaki-ng (AGPL-3.0); parts of the reader come from GameReader
-0.9.5 (GPL-3.0). Text recognition uses Google ML Kit, which is proprietary. Nunito is under the OFL, the icons follow
-Lucide (ISC). Voice packs belong to their authors. Not affiliated with Sony or GameReader.
+To nieoficjalny projekt, niezwiązany z Sony ani z GameReaderem.
