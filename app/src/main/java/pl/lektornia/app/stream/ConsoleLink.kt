@@ -159,12 +159,14 @@ class ConsoleLink(
                 .first { it.paired?.mac == paired.mac || it.lan?.hostId == mac }
         }
 
-        var patience = 1
+        var woken = false
+        var tries = 4
         if (c.asleep) {
             if (returning) return LinkState.Ended // It was put to sleep on purpose.
             show(Step.WAKING)
             c = wake(c) ?: return LinkState.Failed(Failure.NO_WAKE)
-            patience = 12 // It announces itself a few seconds before it accepts a session.
+            woken = true
+            tries = 12 // It announces itself a few seconds before it accepts a session.
         }
         val address = c.address ?: return LinkState.Failed(Failure.NOT_FOUND)
         val p = c.paired ?: return LinkState.Failed(Failure.NOT_PAIRED)
@@ -174,7 +176,9 @@ class ConsoleLink(
         val info = ConnectInfo(p.ps5, address, p.registKey, p.sessionKey, profile(p.ps5), audioEnabled = false)
         while (true) {
             val (quit, wasLive) = play(info)
-            if (wasLive || !quit.reason.isError || --patience <= 0) return ended(quit, wasLive)
+            // An awake console refuses for a moment while it is still closing the previous session.
+            val again = !wasLive && quit.reason.isError && (woken || quit.reason.value == REFUSED)
+            if (!again || --tries <= 0) return ended(quit, wasLive)
             delay(1_500)
         }
     }
@@ -277,5 +281,7 @@ class ConsoleLink(
         /** A session that worked and was closed by the console. */
         val DROPPED = LinkState.Failed(Failure.LOST)
         const val RETRIES = 5
+        /** chiaki: the console refused the connection. */
+        const val REFUSED = 3
     }
 }

@@ -30,6 +30,11 @@ CHIAKI_EXPORT void chiaki_holepunch_set_ca_file(const char *path)
     snprintf(ca_file_path, sizeof(ca_file_path), "%s", path ? path : "");
 }
 
+CHIAKI_EXPORT const char *chiaki_holepunch_get_ca_file(void)
+{
+    return ca_file_path[0] ? ca_file_path : NULL;
+}
+
 static CURL *curl_easy_init_with_ca(void)
 {
     CURL *curl = (curl_easy_init)();
@@ -40,6 +45,22 @@ static CURL *curl_easy_init_with_ca(void)
 #define curl_easy_init() curl_easy_init_with_ca()
 
 static ChiakiErrorCode make_oauth2_header(char** out, const char* token);
+'''), (
+# curl reports its built-in default here, never the file set with CURLOPT_CAINFO.
+'''                CURLcode ca_info_res = curl_easy_getinfo(curl, CURLINFO_CAINFO, &ca_path);
+''',
+'''                CURLcode ca_info_res = curl_easy_getinfo(curl, CURLINFO_CAINFO, &ca_path);
+                if(chiaki_holepunch_get_ca_file())
+                    ca_path = chiaki_holepunch_get_ca_file();
+'''))
+# Sony's push servers leave out their intermediate certificate. chiaki fetches it, but needs the same roots to check it.
+edit("lib/src/aia_openssl.c", (
+'#include "aia.h"\n', '#include "aia.h"\n\nconst char *chiaki_holepunch_get_ca_file(void); // chiaki/remote/holepunch.h\n'), (
+'''	if((!file && !path) || X509_STORE_load_locations(store, file, path) != 1)
+''',
+'''	if(chiaki_holepunch_get_ca_file())
+		file = chiaki_holepunch_get_ca_file();
+	if((!file && !path) || X509_STORE_load_locations(store, file, path) != 1)
 '''))
 edit("lib/include/chiaki/remote/holepunch.h", (
 '#define CHIAKI_DUID_STR_SIZE 49\n',
@@ -47,6 +68,8 @@ edit("lib/include/chiaki/remote/holepunch.h", (
 
 /** PEM file with trusted root certificates for all PSN requests. Call before any other function. */
 CHIAKI_EXPORT void chiaki_holepunch_set_ca_file(const char *path);
+/** The file set above, or NULL. */
+CHIAKI_EXPORT const char *chiaki_holepunch_get_ca_file(void);
 '''))
 
 # 2. Video decoder: removing the surface locked the same mutex twice and never returned.

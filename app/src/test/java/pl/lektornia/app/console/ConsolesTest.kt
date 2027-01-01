@@ -40,5 +40,15 @@ class ConsolesTest {
         assertFalse(Gson().fromJson(saved, PairedConsole::class.java).fresh)
     }
 
+    /** On weak Wi-Fi the broadcast goes unanswered while the console still answers at its address. */
+    @Test fun aConsoleHeardTwiceIsOneAndTheDirectAnswerCounts() {
+        fun host(state: DiscoveryHost.State, id: String) = DiscoveryHost(state, 997u, "192.168.0.5", null, "00030010", "PS5", "PS5", id, null, null)
+        val awake = host(DiscoveryHost.State.READY, "AA")
+        val asleep = host(DiscoveryHost.State.STANDBY, "AA")
+        val other = host(DiscoveryHost.State.READY, "BB")
+        assertEquals(listOf(awake, other), Consoles.together(mapOf("" to listOf(asleep, other), "192.168.0.5" to listOf(awake))))
+        assertEquals(listOf(awake), Consoles.together(mapOf("" to emptyList(), "192.168.0.5" to listOf(awake))))
+    }
+
     @Test fun aFreshPairingDiffersFromAUsedOne() = assertNotEquals(second, second.copy(fresh = true))
 }

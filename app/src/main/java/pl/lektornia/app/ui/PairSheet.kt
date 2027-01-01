@@ -1,5 +1,6 @@
 package pl.lektornia.app.ui
 
+import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -47,10 +48,14 @@ import pl.lektornia.app.console.pairWithCode
 import pl.lektornia.app.psn.LoginActivity
 import pl.lektornia.app.stream.StreamActivity
 
-/** Pairing with the code from the TV. Without [console] the user also types its network address. */
+/** Pairing with the code from the TV. Without [console] the user also types its network address. [onPaired] gets the key of the new pairing. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun PairSheet(app: App, console: Console?, onClose: () -> Unit) {
+fun PairSheet(
+    app: App, console: Console?,
+    onPaired: (Context, String) -> Unit = { context, key -> context.startActivity(StreamActivity.intent(context, key)) },
+    onClose: () -> Unit,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val signedIn by app.account.signedIn.collectAsStateWithLifecycle()
@@ -94,7 +99,7 @@ fun PairSheet(app: App, console: Console?, onClose: () -> Unit) {
                         } else {
                             val paired = app.consoles.savePairing(host, target)
                             onClose()
-                            context.startActivity(StreamActivity.intent(context, paired.mac))
+                            onPaired(context, paired.mac)
                         }
                     }
                 },

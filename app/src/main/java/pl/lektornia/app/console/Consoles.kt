@@ -59,6 +59,9 @@ class Consoles(private val scope: CoroutineScope, private val secrets: SecretSto
     private val lan = MutableStateFlow<List<DiscoveryHost>>(emptyList())
     private val psn = MutableStateFlow<List<PsnConsole>>(emptyList())
     private var discovery: DiscoveryService? = null
+    /** One listener for each address a paired console had last, and what every listener hears ("" is the broadcast). */
+    private val direct = HashMap<String, DiscoveryService>()
+    private val heard = HashMap<String, List<DiscoveryHost>>()
     private var users = 0
 
     private val _psnProblem = MutableStateFlow(false)
@@ -73,12 +76,23 @@ class Consoles(private val scope: CoroutineScope, private val secrets: SecretSto
     /** Listens on the home network while at least one screen needs it. */
     @Synchronized fun watch() {
         if (users++ > 0 || discovery != null) return
-        discovery = try {
-            DiscoveryService(DiscoveryServiceOptions(16u, 3u, 500u, InetSocketAddress("255.255.255.255", 987))) { lan.value = it }
-        } catch (e: CreateError) {
-            Log.w(TAG, "No discovery", e)
-            null
+        discovery = listen("255.255.255.255", "")
+        askDirectly()
+    }
+
+    /** Weak Wi-Fi loses broadcasts, which are never sent again, but still delivers packets meant for one address. */
+    @Synchronized private fun askDirectly() {
+        if (users == 0) return
+        for (address in paired.value.mapNotNull { it.lastAddress }) if (address !in direct) listen(address, address)?.let { direct[address] = it }
+    }
+
+    private fun listen(address: String, source: String): DiscoveryService? = try {
+        DiscoveryService(DiscoveryServiceOptions(16u, MISSED_ANSWERS, 500u, InetSocketAddress(address, 987))) { hosts ->
+            synchronized(heard) { heard[source] = hosts; lan.value = together(heard) }
         }
+    } catch (e: CreateError) {
+        Log.w(TAG, "No discovery", e)
+        null
     }
 
     @Synchronized fun unwatch() {
@@ -86,7 +100,9 @@ class Consoles(private val scope: CoroutineScope, private val secrets: SecretSto
         users = 0
         discovery?.dispose()
         discovery = null
-        lan.value = emptyList()
+        direct.values.forEach { it.dispose() }
+        direct.clear()
+        synchronized(heard) { heard.clear(); lan.value = emptyList() }
     }
 
     fun refreshPsn() {
@@ -138,6 +154,7 @@ class Consoles(private val scope: CoroutineScope, private val secrets: SecretSto
     private fun save(list: List<PairedConsole>) {
         secrets[KEY] = Gson().toJson(list)
         paired.value = list
+        askDirectly()
     }
 
     private fun load(): List<PairedConsole> =
@@ -145,6 +162,12 @@ class Consoles(private val scope: CoroutineScope, private val secrets: SecretSto
 
     companion object {
         private const val KEY = "consoles"
+        /** Half-second questions without an answer before a console counts as gone. */
+        private const val MISSED_ANSWERS: ULong = 12u
+
+        /** One entry for each console. What it answered directly counts before the broadcast. */
+        fun together(heard: Map<String, List<DiscoveryHost>>): List<DiscoveryHost> =
+            heard.entries.sortedBy { it.key.isEmpty() }.flatMap { it.value }.distinctBy { it.hostId ?: it.hostAddr }
 
         /** Signed out, the phone keeps using what it has; signed in, only pairings made with that account count. */
         fun usable(paired: List<PairedConsole>, account: String?) =

@@ -36,6 +36,7 @@ import kotlin.math.sin
  * Lets the app be tried without a console:
  * `am start -n pl.lektornia.app/.MainActivity --es demo "Resident Evil 2 Remake"`.
  * A pretend PlayStation then answers discovery with that running game, and the stream shows lines of the game's pack.
+ * With `--es demoAddress 10.0.2.2` the pretend PlayStation is a program on the computer, which hears no broadcasts.
  * `--es demoState` may be standby, connecting, passcode or one of the [Failure] names.
  */
 object DebugHooks {
@@ -47,9 +48,9 @@ object DebugHooks {
         game = intent?.getStringExtra("demo") ?: return
         state = intent.getStringExtra("demoState") ?: "ready"
         if (!intent.getBooleanExtra("unpaired", false)) app.consoles.savePairing(
-            RegistHost(Target.PS5_1, "", "", "", "", byteArrayOf(2, 0, 0, 0, 0, 1), "PS5", ByteArray(16) { '1'.code.toByte() }, 0u, ByteArray(16)), null,
+            RegistHost(Target.PS5_1, "", "", "", "", byteArrayOf(2, 0, 0, 0, 0, 1), "PS5", ByteArray(16) { '1'.code.toByte() }, 0u, ByteArray(16)), intent.getStringExtra("demoAddress"),
         )
-        if (socket == null) answerDiscovery()
+        if (socket == null && !intent.hasExtra("demoAddress")) answerDiscovery()
     }
 
     private var savedAt = 0L

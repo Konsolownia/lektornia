@@ -72,6 +72,7 @@ import pl.lektornia.app.ui.Icons
 import pl.lektornia.app.ui.InputField
 import pl.lektornia.app.ui.LektorniaTheme
 import pl.lektornia.app.ui.Look
+import pl.lektornia.app.ui.PairSheet
 import pl.lektornia.app.ui.Palette
 import pl.lektornia.app.ui.SliderRow
 import pl.lektornia.app.ui.Type
@@ -270,7 +271,7 @@ class StreamActivity : ComponentActivity() {
         val (title, help) = when (why) {
             Failure.NOT_FOUND -> "Nie widzę konsoli" to "Włącz ją i\u00A0sprawdź, czy telefon jest w\u00A0tej samej sieci Wi-Fi."
             Failure.NOT_PAIRED -> "Ta konsola nie jest sparowana" to "Wróć i\u00A0sparuj ją kodem z\u00A0telewizora."
-            Failure.PAIRING -> "Nie udało się sparować konsoli" to "Sprawdź, czy drugie konto jest dodane na PlayStation i\u00A0czy ma włączoną grę zdalną. Możesz też wrócić i\u00A0sparować ją kodem z\u00A0telewizora."
+            Failure.PAIRING -> "Nie udało się sparować konsoli" to "Sprawdź, czy drugie konto jest dodane na PlayStation i\u00A0czy ma włączoną grę zdalną. Jeśli to nie pomaga, sparuj ją kodem z\u00A0telewizora."
             Failure.NO_WAKE -> "Konsola się nie wybudziła" to "Włącz ją padem i\u00A0spróbuj ponownie."
             Failure.PSN -> "Nie udało się połączyć przez PSN" to "Połącz telefon z\u00A0tą samą siecią Wi-Fi co konsola, wtedy PSN nie jest potrzebne."
             Failure.SIGNED_OUT -> "Logowanie drugiego konta wygasło" to "Zaloguj je jeszcze raz."
@@ -288,6 +289,14 @@ class StreamActivity : ComponentActivity() {
             Failure.NOT_PAIRED, Failure.VERSION -> {}
             Failure.SIGNED_OUT -> AppButton("Zaloguj drugie konto", { startActivity(Intent(this, LoginActivity::class.java)) }, Modifier.fillMaxWidth())
             else -> AppButton("Spróbuj ponownie", ::connect, Modifier.fillMaxWidth())
+        }
+        if (why == Failure.PAIRING) {
+            // The home screen always tries PSN first, so this is the only way to the code while PSN does not work.
+            var code by remember { mutableStateOf(false) }
+            val console = remember(code) { app.consoles.byKey(intent.getStringExtra(CONSOLE).orEmpty()) }
+            Spacer(Modifier.height(10.dp))
+            AppButton("Sparuj kodem z\u00A0telewizora", { code = true }, Modifier.fillMaxWidth(), Look.QUIET)
+            if (code) PairSheet(app, console, { _, key -> startActivity(intent(this, key)); finish() }) { code = false }
         }
         Spacer(Modifier.height(10.dp))
         AppButton("Wróć", ::finish, Modifier.fillMaxWidth(), Look.QUIET)
