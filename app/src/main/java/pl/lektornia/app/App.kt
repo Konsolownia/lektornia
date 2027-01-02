@@ -32,7 +32,7 @@ class App : Application() {
         account = PsnAccount(secrets)
         consoles = Consoles(scope, secrets, account)
         catalog = Catalog(scope, File(filesDir, "catalog.json"))
-        packs = PackStore(this, scope) { settings.now.wifiOnly }
+        packs = PackStore(this, scope, catalog::backupOf) { settings.now.wifiOnly }
         picker = PackPicker(scope, consoles, catalog, packs)
         scope.launch(Dispatchers.IO) { TrustedRoots.install(this@App) }
         scope.launch { account.signedIn.collect { consoles.refreshPsn() } }

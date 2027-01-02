@@ -43,7 +43,10 @@ enum class PackProblem { NO_SPACE, DOWNLOAD, BROKEN }
 data class PackFailure(val pack: String, val problem: PackProblem, val needed: Long = 0)
 
 /** Downloads, prepares, lists and removes voice packs. */
-class PackStore(private val context: Context, private val scope: CoroutineScope, private val wifiOnly: () -> Boolean) {
+class PackStore(
+    private val context: Context, private val scope: CoroutineScope,
+    private val backupOf: suspend (CatalogPack) -> CatalogPack?, private val wifiOnly: () -> Boolean,
+) {
     private data class Download(val task: Long, val pack: CatalogPack, val file: String)
     private data class State(val installed: List<InstalledPack> = emptyList(), val downloads: List<Download> = emptyList())
 
@@ -138,7 +141,7 @@ class PackStore(private val context: Context, private val scope: CoroutineScope,
             }
             // Android would keep asking a server that does not answer for many minutes.
             val unanswered = status == DownloadManager.STATUS_PAUSED && reason == DownloadManager.PAUSED_WAITING_TO_RETRY && done == 0L
-            if (unanswered && d.pack.origin != null) {
+            if (unanswered && !Catalog.isBackup(d.pack)) {
                 downloads.remove(d.task)
                 return failed(d)
             }
@@ -162,11 +165,13 @@ class PackStore(private val context: Context, private val scope: CoroutineScope,
         }
     }
 
-    /** Our server may be down while GameReader's still works, so that one gets a try before the user hears about it. */
-    private fun failed(d: Download) {
+    /** GameReader's server may be down while ours still works, so that one gets a try before the user hears about it. */
+    private suspend fun failed(d: Download) {
+        val backup = if (Catalog.isBackup(d.pack)) null else backupOf(d.pack)
+        if (state.downloads.none { it.task == d.task }) return // Cancelled in the meantime.
         drop(d)
-        val origin = d.pack.origin
-        if (origin != null) start(d.pack.copy(url = origin, origin = null))
+        // Our copy can be a day behind, so it may be just what the phone already has.
+        if (backup != null && state.installed.none { it.id == backup.id && it.version == backup.version }) start(backup)
         else _failures.tryEmit(PackFailure(d.pack.name, PackProblem.DOWNLOAD))
     }
 
